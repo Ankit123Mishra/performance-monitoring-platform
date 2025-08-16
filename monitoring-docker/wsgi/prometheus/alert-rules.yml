@@ -1,0 +1,75 @@
+groups:
+- name: node_exporter_server_alerts
+  rules:
+  - alert: NodeDown
+    annotations:
+      description: '{{ $labels.instance }} of job {{ $labels.job }} has been down
+        for more than 10 seconds.'
+      summary: Instance {{ $labels.instance }} is down
+    expr: up == 0
+    for: 10s
+    labels:
+      server: '{{ $labels.server }}'
+      severity: critical
+- name: server_alerts
+  rules:
+  - alert: HostOutOfMemory
+    annotations:
+      description: "Node memory is filling up (< 25% left)\n  VALUE = {{ $value }}\n\
+        \  LABELS: {{ $labels }}"
+      summary: Host out of memory (instance {{ $labels.instance }})
+    expr: (sum by(instance, server)(node_memory_MemAvailable_bytes) / sum by(instance,
+      server)(node_memory_MemTotal_bytes) * 100) < 25
+    for: 10s
+    labels:
+      server: '{{ $labels.server }}'
+      severity: warning
+  - alert: HostOutOfDiskSpace
+    annotations:
+      description: "Disk is almost full (< 30% left)\n  VALUE = {{ $value }}\n  LABELS:\
+        \ {{ $labels }}"
+      summary: Host out of disk space (instance {{ $labels.instance }})
+    expr: (sum by(instance, server)(node_filesystem_free_bytes) / sum by(instance,
+      server)(node_filesystem_size_bytes) * 100) < 30
+    for: 30s
+    labels:
+      server: '{{ $labels.server }}'
+      severity: warning
+  - alert: HostHighCpuLoad
+    annotations:
+      description: "CPU load is > 80%\n  VALUE = {{ $value }}\n  LABELS: {{ $labels\
+        \ }}"
+      summary: Host high CPU load (instance {{ $labels.instance }})
+    expr: ((sum by(instance, server) (irate(node_cpu_seconds_total{mode!="idle"}[5m]))
+      / on(instance, server) group_left sum by (instance, server)((irate(node_cpu_seconds_total{}[5m]))))
+      * 100) > 80
+    for: 30s
+    labels:
+      server: '{{ $labels.server }}'
+      severity: warning
+- name: container_services_alerts
+  rules:
+  - alert: nginxDown
+    annotations:
+      description: nginx svc is down for more than 10 seconds.
+      summary: nginx svc down {{ $labels.image }}
+    expr: absent(container_start_time_seconds{container_label_com_docker_swarm_service_name="bodhi_demo_nginx",
+      server="10.96.17.233", container_label_com_docker_stack_namespace="bodhi_demo",
+      cluster="demo"})
+    for: 5s
+    labels:
+      cluster: '{{ $labels.cluster }}'
+      server: '{{ $labels.server }}'
+      severity: critical
+  - alert: redisDown
+    annotations:
+      description: redis svc is down for more than 10 seconds.
+      summary: redis svc down {{ $labels.image }}
+    expr: absent(container_start_time_seconds{container_label_com_docker_swarm_service_name="bodhi_demo_redis",
+      server="10.96.17.233", container_label_com_docker_stack_namespace="bodhi_demo",
+      cluster="demo"})
+    for: 10s
+    labels:
+      cluster: '{{ $labels.cluster }}'
+      server: '{{ $labels.server }}'
+      severity: critical

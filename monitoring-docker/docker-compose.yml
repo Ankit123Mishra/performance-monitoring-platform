@@ -1,0 +1,104 @@
+version: "3"
+
+services:
+  backend:
+    image: monitoring_wsgi
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./wsgi/prometheus/alert-rules.yml:/apps/backend/alert-rules.yml
+    env_file:
+      - ./.env
+    depends_on:
+      - db
+    networks:
+      - monitoring_network
+
+  db:
+    image: postgres
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    env_file:
+      - ./.env
+    networks:
+      - monitoring_network
+
+  frontend:
+    image: monitoring_nodejs
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./nodejs/frontend:/apps/frontend
+      - node_modules:/apps/frontend/node_modules
+    networks:
+      - monitoring_network
+
+  nginx:
+    image: nginx
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - static:/apps/backend/static
+    depends_on:
+      - backend
+      - frontend
+    networks:
+      - monitoring_network
+
+  prometheus:
+    image: prom/prometheus
+    volumes:
+      - ./wsgi/prometheus:/etc/prometheus
+      - prometheus_data:/prometheus
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+      - "--storage.tsdb.retention.time=24w"
+      - "--web.enable-lifecycle"
+    ports:
+      - 9090:9090
+    depends_on:
+      - backend
+    networks:
+      - monitoring_network
+
+  grafana:
+    image: grafana/grafana
+    user: "1000"
+    ports:
+      - 3032:3000
+    environment:
+      - GF_SECURITY_ALLOW_EMBEDDING=true
+    volumes:
+      - "grafana_storage:/var/lib/grafana"
+    depends_on:
+      - prometheus
+    networks:
+      - monitoring_network
+
+  alertmanager:
+    image: prom/alertmanager
+    ports:
+      - 9093:9093
+    volumes:
+      - ./alert-manager/:/etc/alertmanager
+      - alertmanager_data:/data
+    command:
+      - "--config.file=/etc/alertmanager/alert-manager.yml"
+    networks:
+      - monitoring_network
+
+volumes:
+  db-data:
+  node_modules:
+  static:
+  prometheus_data:
+  alertmanager_data:
+  grafana_storage: {}
+
+networks:
+  monitoring_network:
+    driver: overlay

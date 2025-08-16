@@ -1,0 +1,11 @@
+route:
+  receiver: "monitoring_alerts_webhook"
+  group_wait: 30s
+  group_interval: 30s
+  repeat_interval: 4h
+  group_by: ["alertname", "server", "cluster"]
+
+receivers:
+  - name: "monitoring_alerts_webhook"
+    webhook_configs:
+      - url: "http://backend:8000/api/alerts/"

@@ -1,0 +1,26 @@
+global:
+  scrape_interval: 5s
+  external_labels:
+    monitor: "Monitoring"
+
+scrape_configs:
+  - job_name: "node-exporter"
+    http_sd_configs:
+      - url: "http://192.168.0.102:8000/api/servers/prometheus/NODE_EXPORTER"
+
+  - job_name: "cadvisor"
+    http_sd_configs:
+      - url: "http://192.168.0.102:8000/api/servers/prometheus/CADVISOR"
+
+  - job_name: "django_prometheus"
+    http_sd_configs:
+      - url: "http://192.168.0.102:8000/api/servers/prometheus/DJANGO_API"
+    metrics_path: "/prometheus/metrics"
+
+rule_files:
+  - "alert-rules.yml"
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ["alertmanager:9093"]
